@@ -55,7 +55,7 @@ button,select{font:inherit;color:inherit}
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <pre id="log" style="margin:0;font-size:11px;opacity:.45;direction:ltr;text-align:left;white-space:pre-wrap"></pre>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v12</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v13</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -98,7 +98,7 @@ const SILENT="data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAAB
 const au=new Audio();au.setAttribute("playsinline","");au.preload="auto";
 function unlock(){
   try{au.src=SILENT;au.play().catch(()=>{})}catch(e){}
-  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}
+  if(!unlocked){unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 }
 function chunks(t){const out=[];let cur="";for(const w of t.split(/(?<=[.!?؟،,;:])\s+|\s+/)){if((cur+" "+w).trim().length>180&&cur){out.push(cur.trim());cur=w}else cur=(cur+" "+w).trim()}if(cur)out.push(cur);return out}
 function playUrl(url){return new Promise((res,rej)=>{let t=setTimeout(()=>rej("timeout"),15000);au.onended=()=>{clearTimeout(t);res()};au.onerror=()=>{clearTimeout(t);rej("err")};au.src=url;const p=au.play();if(p)p.catch(e=>{clearTimeout(t);rej(e)})})}
@@ -131,7 +131,7 @@ async function translate(q,sl,tl){
 }
 
 /* listening */
-function listen(side){
+function listen(side,retried){
   if(!SR)return;
   stopRec();stopped=false;
   const L=side==="me"?AR:other();
@@ -147,7 +147,7 @@ function listen(side){
     try{r.stop()}catch(e){}
     setTimeout(()=>{try{r.abort()}catch(e){}},900);
     setTimeout(proceed,1600)};
-  r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;text=t;
+  r.onresult=e=>{got=true;let t="";for(const x of e.results)t+=x[0].transcript;text=t;
     $("dbg").textContent="🎙 "+t;
     clearTimeout(sil);sil=setTimeout(finish,1400)};
   r.onerror=e=>{
@@ -158,6 +158,9 @@ function listen(side){
   r.onend=()=>{if(!done){if(text.trim())finish();else if(!stopped&&Date.now()-start<55000){try{r.start()}catch(e){finish()}}else finish()}};
   r.onstart=()=>log("mic on "+side);r.onaudiostart=()=>log("audio in");r.onspeechstart=()=>log("speech");
   r._max=setTimeout(finish,60000);
+  let got=false;const wd=setTimeout(()=>{if(got||done||stopped||rec!==r)return;
+    log("no words, retry");done=true;clearTimeout(r._max);try{r.onend=null;r.onerror=null;r.abort()}catch(e){}rec=null;
+    if(!retried){setTimeout(()=>listen(side,true),300)}else{state(null);$(side==="me"?"meSt":"themSt").textContent=side==="me"?"ما سمعت، اضغط مرة ثانية":"Didn't hear, tap again"}},7000);
   log("start "+side+" "+L[2]);
   try{r.start()}catch(e){err("ما قدرت أشغّل المايك. اضغط الزر مرة ثانية.");state(null)}
 }
