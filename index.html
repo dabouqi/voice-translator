@@ -53,7 +53,7 @@ button,select{font:inherit;color:inherit}
     <div class="txt" id="meTxt"></div>
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v8</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v9</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -65,7 +65,7 @@ const LANGS=[["en","English","en-US","en"],["fr","Français","fr-FR","fr"],["es"
 const AR=["ar","العربية","ar-SA","ar"];
 const $=id=>document.getElementById(id);
 const S={g(k,d){try{const v=localStorage.getItem("vt_"+k);return v==null?d:JSON.parse(v)}catch(e){return d}},s(k,v){try{localStorage.setItem("vt_"+k,JSON.stringify(v))}catch(e){}}};
-let code=S.g("lang","en"),auto=S.g("auto",true),showTxt=S.g("txt",false);
+let code=S.g("lang","en"),auto=S.g("auto2",false),showTxt=S.g("txt",false);
 const other=()=>LANGS.find(l=>l[0]===code)||LANGS[0];
 $("lang").innerHTML=LANGS.map(l=>`<option value="${l[0]}">${l[1]}</option>`).join("");
 $("lang").value=code;
@@ -94,12 +94,13 @@ const SILENT="data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAAB
 const au=new Audio();au.setAttribute("playsinline","");au.preload="auto";
 function unlock(){
   try{au.src=SILENT;au.play().catch(()=>{})}catch(e){}
-  if(!unlocked){unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+  try{speechSynthesis.cancel();const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}
 }
 function chunks(t){const out=[];let cur="";for(const w of t.split(/(?<=[.!?؟،,;:])\s+|\s+/)){if((cur+" "+w).trim().length>180&&cur){out.push(cur.trim());cur=w}else cur=(cur+" "+w).trim()}if(cur)out.push(cur);return out}
 function playUrl(url){return new Promise((res,rej)=>{let t=setTimeout(()=>rej("timeout"),15000);au.onended=()=>{clearTimeout(t);res()};au.onerror=()=>{clearTimeout(t);rej("err")};au.src=url;const p=au.play();if(p)p.catch(e=>{clearTimeout(t);rej(e)})})}
-function synth(text,tag){return new Promise(res=>{
-  try{speechSynthesis.cancel()}catch(e){}
+function synth(text,tag){return new Promise(async res=>{
+  try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}
+  await new Promise(r=>setTimeout(r,120));
   const u=new SpeechSynthesisUtterance(text);u.lang=tag;const v=voiceFor(tag);if(v)u.voice=v;
   let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=fin;u.onerror=fin;
   setTimeout(fin,Math.max(4000,text.length*180));speechSynthesis.speak(u);
@@ -168,7 +169,7 @@ async function handle(side,text){
   await say(out,to[2],to[3]);
   if(stopped)return;
   // in auto mode it is now the other person's turn
-  if(auto)listen(dest);else state(null);
+  if(auto)listen(dest);else{state(null);$(dest==="me"?"meSt":"themSt").textContent=dest==="me"?"دورك: اضغط واحكي":"Your turn: tap and speak"}
 }
 function tap(side){
   unlock();
@@ -179,7 +180,7 @@ function tap(side){
 $("me").addEventListener("click",()=>tap("me"));
 $("them").addEventListener("click",()=>tap("them"));
 $("lang").addEventListener("change",e=>{code=e.target.value;S.s("lang",code);ui()});
-$("autoBtn").addEventListener("click",()=>{auto=!auto;S.s("auto",auto);ui()});
+$("autoBtn").addEventListener("click",()=>{auto=!auto;S.s("auto2",auto);ui()});
 $("testBtn").addEventListener("click",()=>{unlock();stopped=false;say("Hello, the sound is working.","en-US","en").then(()=>say("أهلاً، الصوت شغّال","ar-SA","ar"))});
 $("againBtn").addEventListener("click",()=>{
   if(!lastSay){$("dbg").textContent="ما في ترجمة لسا";return}
