@@ -54,7 +54,7 @@ button,select{font:inherit;color:inherit}
     <div class="txt" id="meTxt"></div>
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v10</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v11</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -90,7 +90,7 @@ function state(side,cls,msg){
 if(!SR){err("المتصفح ما بيدعم التعرف على الصوت. افتح الصفحة بسفاري على الآيفون أو كروم على أندرويد.")}
 
 /* voices */
-let voices=[];const lv=()=>{voices=speechSynthesis.getVoices()};lv();speechSynthesis.onvoiceschanged=lv;
+let voices=[];const lv=()=>{voices=speechSynthesis.getVoices();if(voices.length&&!voiceFor("ar-SA"))err("ما في صوت عربي منزّل على التلفون. نزّله من: الإعدادات ← تسهيلات الاستخدام ← المحتوى المنطوق ← الأصوات ← العربية ← ماجد.")};lv();speechSynthesis.onvoiceschanged=lv;
 function voiceFor(tag){const b=tag.split("-")[0];return voices.find(v=>v.lang.replace("_","-")===tag)||voices.find(v=>v.lang.startsWith(b+"-")&&/premium|enhanced/i.test(v.name))||voices.find(v=>v.lang.startsWith(b))}
 const SILENT="data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
 const au=new Audio();au.setAttribute("playsinline","");au.preload="auto";
@@ -103,7 +103,8 @@ function playUrl(url){return new Promise((res,rej)=>{let t=setTimeout(()=>rej("t
 function synth(text,tag){return new Promise(async res=>{
   try{speechSynthesis.cancel();speechSynthesis.resume()}catch(e){}
   await new Promise(r=>setTimeout(r,120));
-  const u=new SpeechSynthesisUtterance(text);u.lang=tag;const v=voiceFor(tag);if(v)u.voice=v;
+  const u=new SpeechSynthesisUtterance(text);const v=voiceFor(tag);u.lang=v?v.lang.replace("_","-"):tag;if(v)u.voice=v;
+  try{$("dbg").textContent+="  🔈 "+(v?v.name:"?")}catch(e){}
   let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=fin;u.onerror=fin;
   setTimeout(fin,Math.max(4000,text.length*180));speechSynthesis.speak(u);
 })}
