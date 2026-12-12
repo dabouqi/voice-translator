@@ -55,7 +55,7 @@ button,select{font:inherit;color:inherit}
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <pre id="log" style="margin:0;font-size:11px;opacity:.45;direction:ltr;text-align:left;white-space:pre-wrap"></pre>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v13</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v14</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -166,7 +166,12 @@ function listen(side,retried){
 }
 function stopRec(){if(rec){try{rec.onend=null;clearTimeout(rec._max);rec.abort()}catch(e){}rec=null}}
 async function handle(side,text){
-  busy=true;try{await handle2(side,text)}finally{busy=false;if(!rec)state(null)}
+  busy=true;let ok=false;try{ok=await handle2(side,text)}finally{busy=false;if(!rec)state(null)}
+  // iPhone stops recognising speech after the phone has spoken once; a quick page refresh resets it
+  if(ok&&!auto&&/iPhone|iPad|iPod/.test(navigator.userAgent)){
+    try{sessionStorage.setItem("vt_keep",JSON.stringify({d:$("dbg").textContent,l:lastSay,g:LOG}))}catch(e){}
+    location.reload();
+  }
 }
 async function handle2(side,text){
   log("heard: "+text.slice(0,25));
@@ -184,6 +189,7 @@ async function handle2(side,text){
   if(stopped)return;
   // in auto mode it is now the other person's turn
   if(auto)listen(dest);
+  return true;
 }
 let busy=false;
 function tap(side){
@@ -194,6 +200,7 @@ function tap(side){
   listen(side);
 }
 state(null);
+try{const k=JSON.parse(sessionStorage.getItem("vt_keep")||"null");if(k){sessionStorage.removeItem("vt_keep");$("dbg").textContent=k.d||"";lastSay=k.l;(k.g||[]).forEach(x=>LOG.push(x));log("ready")}}catch(e){}
 $("me").addEventListener("click",()=>tap("me"));
 $("them").addEventListener("click",()=>tap("them"));
 $("lang").addEventListener("change",e=>{code=e.target.value;S.s("lang",code);ui();state(null)});
