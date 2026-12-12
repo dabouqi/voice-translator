@@ -27,8 +27,8 @@ button,select{font:inherit;color:inherit}
 .st{font-size:15px;opacity:.75;min-height:1.5em;text-align:center}
 .txt{font-size:15px;opacity:.85;text-align:center;max-width:600px;min-height:1.5em}
 .bar{display:flex;gap:8px;align-items:center;padding:8px 12px;background:#0b0f0e}
-.bar select{flex:1;height:46px;border-radius:12px;background:#1a201f;border:1px solid #2c3533;padding:0 10px;font-size:16px}
-.tg{height:46px;padding:0 12px;border-radius:12px;background:#1a201f;border:1px solid #2c3533;font-size:15px;white-space:nowrap}
+.bar select{flex:1;min-width:0;width:0;height:46px;border-radius:12px;background:#1a201f;border:1px solid #2c3533;padding:0 10px;font-size:16px}
+.tg{flex:none;height:46px;padding:0 10px;border-radius:12px;background:#1a201f;border:1px solid #2c3533;font-size:15px;white-space:nowrap}
 .tg.on{background:var(--acc);border-color:var(--acc);color:#fff}
 .err{position:fixed;inset-inline:12px;top:max(12px,env(safe-area-inset-top));background:#3a1208;color:#ffd9cc;padding:12px 14px;border-radius:12px;font-size:15px;display:none;z-index:5}
 .err.show{display:block}
@@ -44,7 +44,7 @@ button,select{font:inherit;color:inherit}
   </button>
   <div class="bar">
     <select id="lang" aria-label="لغة الشخص التاني"></select>
-    <button class="tg on" id="autoBtn">محادثة تلقائية</button>
+    <button class="tg on" id="autoBtn">تلقائي</button>
     <button class="tg" id="txtBtn">النص</button>
     <button class="tg" id="testBtn" aria-label="تجربة الصوت">🔊</button>
     <button class="tg" id="againBtn" aria-label="إعادة آخر ترجمة">🔁</button>
@@ -53,7 +53,7 @@ button,select{font:inherit;color:inherit}
     <div class="txt" id="meTxt"></div>
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v5</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v6</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
