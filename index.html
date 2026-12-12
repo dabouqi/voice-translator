@@ -46,12 +46,13 @@ button,select{font:inherit;color:inherit}
     <select id="lang" aria-label="لغة الشخص التاني"></select>
     <button class="tg on" id="autoBtn">محادثة تلقائية</button>
     <button class="tg" id="txtBtn">النص</button>
+    <button class="tg" id="testBtn" aria-label="تجربة الصوت">🔊</button>
   </div>
   <button class="side" id="me">
     <div class="txt" id="meTxt"></div>
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v2</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v3</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -88,14 +89,26 @@ if(!SR){err("المتصفح ما بيدعم التعرف على الصوت. اف
 /* voices */
 let voices=[];const lv=()=>{voices=speechSynthesis.getVoices()};lv();speechSynthesis.onvoiceschanged=lv;
 function voiceFor(tag){const b=tag.split("-")[0];return voices.find(v=>v.lang.replace("_","-")===tag)||voices.find(v=>v.lang.startsWith(b+"-")&&/premium|enhanced/i.test(v.name))||voices.find(v=>v.lang.startsWith(b))}
-function unlock(){if(unlocked)return;unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
-function say(text,tag){return new Promise(res=>{
+const SILENT="data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
+const au=new Audio();au.setAttribute("playsinline","");au.preload="auto";
+function unlock(){
+  try{au.src=SILENT;au.play().catch(()=>{})}catch(e){}
+  if(!unlocked){unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
+}
+function chunks(t){const out=[];let cur="";for(const w of t.split(/(?<=[.!?؟،,;:])\s+|\s+/)){if((cur+" "+w).trim().length>180&&cur){out.push(cur.trim());cur=w}else cur=(cur+" "+w).trim()}if(cur)out.push(cur);return out}
+function playUrl(url){return new Promise((res,rej)=>{let t=setTimeout(()=>rej("timeout"),15000);au.onended=()=>{clearTimeout(t);res()};au.onerror=()=>{clearTimeout(t);rej("err")};au.src=url;const p=au.play();if(p)p.catch(e=>{clearTimeout(t);rej(e)})})}
+function synth(text,tag){return new Promise(res=>{
   try{speechSynthesis.cancel()}catch(e){}
-  const u=new SpeechSynthesisUtterance(text);u.lang=tag;const v=voiceFor(tag);if(v)u.voice=v;u.rate=tag.startsWith("ar")?.95:1;
+  const u=new SpeechSynthesisUtterance(text);u.lang=tag;const v=voiceFor(tag);if(v)u.voice=v;
   let done=false;const fin=()=>{if(!done){done=true;res()}};u.onend=fin;u.onerror=fin;
-  setTimeout(fin,Math.max(4000,text.length*180));
-  speechSynthesis.speak(u);
+  setTimeout(fin,Math.max(4000,text.length*180));speechSynthesis.speak(u);
 })}
+async function say(text,tag,g){
+  await new Promise(r=>setTimeout(r,250));
+  try{for(const c of chunks(text)){if(stopped)return;await playUrl("https://translate.google.com/translate_tts?ie=UTF-8&client=tw-ob&tl="+encodeURIComponent(g)+"&q="+encodeURIComponent(c))}return}
+  catch(e){$("dbg").textContent="(صوت بديل)"}
+  await synth(text,tag);
+}
 
 /* translation (Google, fallback MyMemory) */
 async function translate(q,sl,tl){
@@ -140,7 +153,7 @@ async function handle(side,text){
   if(!out){err("ما قدرت أترجم، تأكد من الإنترنت.");state(null);if(auto)listen(side);return}
   if(showTxt)$(dest+"Txt").textContent=out;
   state(dest,"speak",dest==="me"?"🔊 الترجمة":"🔊");
-  await say(out,to[2]);
+  await say(out,to[2],to[3]);
   if(stopped)return;
   // in auto mode it is now the other person's turn
   if(auto)listen(dest);else state(null);
@@ -155,6 +168,7 @@ $("me").addEventListener("click",()=>tap("me"));
 $("them").addEventListener("click",()=>tap("them"));
 $("lang").addEventListener("change",e=>{code=e.target.value;S.s("lang",code);ui()});
 $("autoBtn").addEventListener("click",()=>{auto=!auto;S.s("auto",auto);ui()});
+$("testBtn").addEventListener("click",()=>{unlock();stopped=false;say("Hello, the sound is working.","en-US","en").then(()=>say("أهلاً، الصوت شغّال","ar-SA","ar"))});
 $("txtBtn").addEventListener("click",()=>{showTxt=!showTxt;S.s("txt",showTxt);ui()});
 }
 </script>
