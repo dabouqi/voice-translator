@@ -47,12 +47,13 @@ button,select{font:inherit;color:inherit}
     <button class="tg on" id="autoBtn">محادثة تلقائية</button>
     <button class="tg" id="txtBtn">النص</button>
     <button class="tg" id="testBtn" aria-label="تجربة الصوت">🔊</button>
+    <button class="tg" id="againBtn" aria-label="إعادة آخر ترجمة">🔁</button>
   </div>
   <button class="side" id="me">
     <div class="txt" id="meTxt"></div>
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v4</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v5</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -69,7 +70,7 @@ const other=()=>LANGS.find(l=>l[0]===code)||LANGS[0];
 $("lang").innerHTML=LANGS.map(l=>`<option value="${l[0]}">${l[1]}</option>`).join("");
 $("lang").value=code;
 const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-let rec=null,active=null,running=false,stopped=true,unlocked=false;
+let lastSay=null,rec=null,active=null,running=false,stopped=true,unlocked=false;
 
 function ui(){
   $("themLab").textContent=other()[1];
@@ -128,9 +129,15 @@ function listen(side){
   const r=new SR();rec=r;r.lang=L[2];r.interimResults=true;r.continuous=true;r.maxAlternatives=1;
   active=side;let text="",done=false,sil=null,start=Date.now();
   state(side,"listen",side==="me"?"عم بسمعك… احكي":"Listening… speak now");
-  const finish=()=>{if(done)return;done=true;clearTimeout(sil);clearTimeout(r._max);try{r.onend=null;r.stop()}catch(e){}if(rec===r)rec=null;
-    if(stopped)return;
-    if(text.trim())handle(side,text.trim());else if(auto){listen(side)}else state(null)};
+  const finish=()=>{if(done)return;done=true;clearTimeout(sil);clearTimeout(r._max);
+    let go=false;const proceed=()=>{if(go)return;go=true;if(rec===r)rec=null;
+      if(stopped)return;
+      if(text.trim())handle(side,text.trim());else if(auto){listen(side)}else state(null)};
+    // wait until iPhone really releases the microphone before playing sound
+    r.onend=()=>setTimeout(proceed,500);r.onerror=null;
+    try{r.stop()}catch(e){}
+    setTimeout(()=>{try{r.abort()}catch(e){}},900);
+    setTimeout(proceed,1600)};
   r.onresult=e=>{let t="";for(const x of e.results)t+=x[0].transcript;text=t;
     $("dbg").textContent="🎙 "+t;
     clearTimeout(sil);sil=setTimeout(finish,1400)};
@@ -154,6 +161,7 @@ async function handle(side,text){
   if(showTxt)$(dest+"Txt").textContent=out;
   $("dbg").textContent="🎙 "+text+"  ←  "+out;
   state(dest,"speak",dest==="me"?"🔊 الترجمة":"🔊");
+  lastSay=[out,to[2],to[3]];
   await say(out,to[2],to[3]);
   if(stopped)return;
   // in auto mode it is now the other person's turn
@@ -170,6 +178,7 @@ $("them").addEventListener("click",()=>tap("them"));
 $("lang").addEventListener("change",e=>{code=e.target.value;S.s("lang",code);ui()});
 $("autoBtn").addEventListener("click",()=>{auto=!auto;S.s("auto",auto);ui()});
 $("testBtn").addEventListener("click",()=>{unlock();stopped=false;say("Hello, the sound is working.","en-US","en").then(()=>say("أهلاً، الصوت شغّال","ar-SA","ar"))});
+$("againBtn").addEventListener("click",()=>{unlock();if(lastSay){stopped=false;say(...lastSay)}});
 $("txtBtn").addEventListener("click",()=>{showTxt=!showTxt;S.s("txt",showTxt);ui()});
 }
 </script>
