@@ -22,6 +22,7 @@ button,select{font:inherit;color:inherit}
 .side.listen .ring{background:var(--acc);animation:p 1.1s infinite}
 .side.speak .ring{background:#2f8f83}
 .side.work .ring{opacity:.6}
+.side.dis{opacity:.35}
 @keyframes p{50%{transform:scale(1.07)}}
 .lab{font-size:22px;font-weight:700}
 .st{font-size:15px;opacity:.75;min-height:1.5em;text-align:center}
@@ -53,7 +54,7 @@ button,select{font:inherit;color:inherit}
     <div class="txt" id="meTxt"></div>
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v9</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v10</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -82,8 +83,9 @@ function err(m){$("err").textContent=m;$("err").classList.add("show");clearTimeo
 function state(side,cls,msg){
   for(const s of ["me","them"]){$(s).classList.remove("listen","speak","work")}
   if(side&&cls)$(side).classList.add(cls);
-  $("meSt").textContent=side==="me"?msg:(side?"":"اضغط واحكي بالعربي");
-  $("themSt").textContent=side==="them"?msg:"";
+  const bz=!!side;$("me").classList.toggle("dis",bz&&side!=="me");$("them").classList.toggle("dis",bz&&side!=="them");
+  $("meSt").textContent=side==="me"?msg:(side?"⏳":"👇 اضغط هون واحكي عربي");
+  $("themSt").textContent=side==="them"?msg:(side?"⏳":"Tap here and speak "+other()[1]);
 }
 if(!SR){err("المتصفح ما بيدعم التعرف على الصوت. افتح الصفحة بسفاري على الآيفون أو كروم على أندرويد.")}
 
@@ -156,6 +158,9 @@ function listen(side){
 }
 function stopRec(){if(rec){try{rec.onend=null;clearTimeout(rec._max);rec.abort()}catch(e){}rec=null}}
 async function handle(side,text){
+  busy=true;try{await handle2(side,text)}finally{busy=false;if(!rec)state(null)}
+}
+async function handle2(side,text){
   const from=side==="me"?AR:other(),to=side==="me"?other():AR,dest=side==="me"?"them":"me";
   state(side,"work",side==="me"?"عم بترجم…":"Translating…");
   let out="";
@@ -169,17 +174,20 @@ async function handle(side,text){
   await say(out,to[2],to[3]);
   if(stopped)return;
   // in auto mode it is now the other person's turn
-  if(auto)listen(dest);else{state(null);$(dest==="me"?"meSt":"themSt").textContent=dest==="me"?"دورك: اضغط واحكي":"Your turn: tap and speak"}
+  if(auto)listen(dest);
 }
+let busy=false;
 function tap(side){
   unlock();
+  if(busy)return; // wait until the current translation has been spoken
   if(active===side&&(rec||$(side).classList.contains("speak"))&&!stopped){stopped=true;stopRec();try{speechSynthesis.cancel()}catch(e){}state(null);active=null;return}
   try{speechSynthesis.cancel()}catch(e){}
   listen(side);
 }
+state(null);
 $("me").addEventListener("click",()=>tap("me"));
 $("them").addEventListener("click",()=>tap("them"));
-$("lang").addEventListener("change",e=>{code=e.target.value;S.s("lang",code);ui()});
+$("lang").addEventListener("change",e=>{code=e.target.value;S.s("lang",code);ui();state(null)});
 $("autoBtn").addEventListener("click",()=>{auto=!auto;S.s("auto2",auto);ui()});
 $("testBtn").addEventListener("click",()=>{unlock();stopped=false;say("Hello, the sound is working.","en-US","en").then(()=>say("أهلاً، الصوت شغّال","ar-SA","ar"))});
 $("againBtn").addEventListener("click",()=>{
