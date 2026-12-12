@@ -55,7 +55,7 @@ button,select{font:inherit;color:inherit}
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <pre id="log" style="margin:0;font-size:11px;opacity:.45;direction:ltr;text-align:left;white-space:pre-wrap"></pre>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v14</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v15</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -80,7 +80,7 @@ function ui(){
   for(const id of ["meTxt","themTxt"])$(id).style.display=showTxt?"":"none";
 }
 ui();
-const LOG=[];function log(m){const d=new Date();LOG.push(d.getMinutes()+":"+String(d.getSeconds()).padStart(2,"0")+" "+m);if(LOG.length>6)LOG.shift();const el=$("log");if(el)el.textContent=LOG.join("\n")}
+const LOG=[];function log(m){const d=new Date();LOG.push(d.getMinutes()+":"+String(d.getSeconds()).padStart(2,"0")+" "+m);if(LOG.length>9)LOG.shift();const el=$("log");if(el)el.textContent=LOG.join("\n")}
 function err(m){log("⚠ "+m.slice(0,40));$("err").textContent=m;$("err").classList.add("show");clearTimeout(err.t);err.t=setTimeout(()=>$("err").classList.remove("show"),6000)}
 function state(side,cls,msg){
   for(const s of ["me","them"]){$(s).classList.remove("listen","speak","work")}
@@ -96,7 +96,10 @@ let voices=[];const lv=()=>{voices=speechSynthesis.getVoices();if(voices.length&
 function voiceFor(tag){const b=tag.split("-")[0];return voices.find(v=>v.lang.replace("_","-")===tag)||voices.find(v=>v.lang.startsWith(b+"-")&&/premium|enhanced/i.test(v.name))||voices.find(v=>v.lang.startsWith(b))}
 const SILENT="data:audio/wav;base64,UklGRrQBAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YZABAACAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICAgICA";
 const au=new Audio();au.setAttribute("playsinline","");au.preload="auto";
+let micStream=null;
+function keepMic(){if(micStream||!navigator.mediaDevices)return;navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}}).then(st=>{micStream=st;log("mic kept open")}).catch(e=>log("keep mic: "+e.name))}
 function unlock(){
+  keepMic();
   try{au.src=SILENT;au.play().catch(()=>{})}catch(e){}
   if(!unlocked){unlocked=true;try{const u=new SpeechSynthesisUtterance(" ");u.volume=0;speechSynthesis.speak(u)}catch(e){}}
 }
@@ -167,11 +170,7 @@ function listen(side,retried){
 function stopRec(){if(rec){try{rec.onend=null;clearTimeout(rec._max);rec.abort()}catch(e){}rec=null}}
 async function handle(side,text){
   busy=true;let ok=false;try{ok=await handle2(side,text)}finally{busy=false;if(!rec)state(null)}
-  // iPhone stops recognising speech after the phone has spoken once; a quick page refresh resets it
-  if(ok&&!auto&&/iPhone|iPad|iPod/.test(navigator.userAgent)){
-    try{sessionStorage.setItem("vt_keep",JSON.stringify({d:$("dbg").textContent,l:lastSay,g:LOG}))}catch(e){}
-    location.reload();
-  }
+
 }
 async function handle2(side,text){
   log("heard: "+text.slice(0,25));
