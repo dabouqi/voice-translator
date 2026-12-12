@@ -49,13 +49,14 @@ button,select{font:inherit;color:inherit}
     <button class="tg" id="txtBtn">النص</button>
     <button class="tg" id="testBtn" aria-label="تجربة الصوت">🔊</button>
     <button class="tg" id="againBtn" aria-label="إعادة آخر ترجمة">🔁</button>
+    <button class="tg" id="keyBtn" aria-label="مفتاح OpenAI">🔑</button>
   </div>
   <button class="side" id="me">
     <div class="txt" id="meTxt"></div>
     <div class="st" id="dbg" style="font-size:13px;opacity:.55"></div>
     <pre id="log" style="margin:0;font-size:11px;opacity:.45;direction:ltr;text-align:left;white-space:pre-wrap"></pre>
     <div class="st" id="meSt">اضغط واحكي بالعربي</div>
-    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v15</span></div>
+    <div class="lab">أنا · عربي <span style="font-size:11px;opacity:.4">v16</span></div>
     <div class="ring"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></svg></div>
   </button>
 </div>
@@ -191,11 +192,72 @@ async function handle2(side,text){
   return true;
 }
 let busy=false;
+
+/* ---- recording + OpenAI transcription (works reliably on iPhone) ---- */
+let apiKey=S.g("key","");
+let mr=null,actx=null,recTimer=null;
+function keyUi(){$("keyBtn").classList.toggle("on",!!apiKey)}
+keyUi();
+$("keyBtn").addEventListener("click",()=>{
+  const k=prompt("الصق مفتاح OpenAI (بيبدأ بـ sk-). بينحفظ على هالتلفون بس.\nاتركه فاضي لتمسحه.",apiKey||"");
+  if(k===null)return;apiKey=k.trim();S.s("key",apiKey);keyUi();log(apiKey?"key saved":"key removed");
+});
+function getStream(){
+  if(micStream&&micStream.getAudioTracks().some(t=>t.readyState==="live"))return Promise.resolve(micStream);
+  return navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true,autoGainControl:true}}).then(st=>(micStream=st));
+}
+function record(side){
+  stopped=false;active=side;
+  const L=side==="me"?AR:other();
+  state(side,"listen",side==="me"?"عم بسمعك… احكي":"Listening… speak now");
+  if(!actx){try{actx=new (window.AudioContext||window.webkitAudioContext)()}catch(e){}}
+  try{actx&&actx.resume()}catch(e){}
+  getStream().then(st=>{
+    const type=["audio/mp4","audio/webm;codecs=opus","audio/webm"].find(t=>window.MediaRecorder&&MediaRecorder.isTypeSupported&&MediaRecorder.isTypeSupported(t))||"";
+    const m=new MediaRecorder(st,type?{mimeType:type}:undefined);mr=m;
+    const parts=[];m.ondataavailable=e=>{if(e.data&&e.data.size)parts.push(e.data)};
+    let spoke=false,lastLoud=Date.now(),t0=Date.now();
+    m.onstop=()=>{clearInterval(recTimer);mr=null;
+      if(stopped||m._cancel){if(!mr)state(null);return}
+      const blob=new Blob(parts,{type:m.mimeType||type||"audio/mp4"});
+      log("rec "+((Date.now()-t0)/1000).toFixed(1)+"s "+Math.round(blob.size/1024)+"KB");
+      if(!spoke||blob.size<2000){state(null);$(side==="me"?"meSt":"themSt").textContent=side==="me"?"ما سمعت، اضغط مرة ثانية":"Didn't hear, tap again";return}
+      transcribe(blob,L).then(text=>{log("heard: "+text.slice(0,25));if(text.trim())handle(side,text.trim());else{state(null);$(side==="me"?"meSt":"themSt").textContent=side==="me"?"ما فهمت، احكي كمان مرة":"Didn't catch that, tap again"}})
+        .catch(e=>{state(null);err("خطأ بخدمة السماع: "+e.message)});
+    };
+    // silence detection
+    let an=null,buf=null;
+    try{const src=actx.createMediaStreamSource(st);an=actx.createAnalyser();an.fftSize=1024;src.connect(an);buf=new Uint8Array(an.fftSize)}catch(e){}
+    m.start(250);log("rec start "+side+" "+(m.mimeType||type));
+    recTimer=setInterval(()=>{
+      const now=Date.now();
+      if(an){an.getByteTimeDomainData(buf);let sum=0;for(const v of buf){const d=(v-128)/128;sum+=d*d}const rms=Math.sqrt(sum/buf.length);
+        if(rms>0.03){if(!spoke)log("speech");spoke=true;lastLoud=now}}
+      else spoke=true;
+      if((spoke&&now-lastLoud>1500)||now-t0>30000||(!spoke&&now-t0>8000)){clearInterval(recTimer);try{m.stop()}catch(e){}}
+    },100);
+  }).catch(e=>{state(null);err("المايك مرفوض: الإعدادات ← سفاري ← المايكروفون ← السماح ("+e.name+")")});
+}
+async function transcribe(blob,L){
+  state(active,"work",active==="me"?"عم بفهم…":"Processing…");
+  const ext=(blob.type.includes("webm")?"webm":"mp4");
+  const fd=new FormData();fd.append("file",blob,"speech."+ext);fd.append("model","gpt-4o-mini-transcribe");fd.append("language",L[0]);
+  const r=await fetch("https://api.openai.com/v1/audio/transcriptions",{method:"POST",headers:{Authorization:"Bearer "+apiKey},body:fd});
+  const j=await r.json().catch(()=>({}));
+  if(!r.ok)throw new Error((j.error&&j.error.message)||("HTTP "+r.status));
+  return j.text||"";
+}
+
 function tap(side){
   unlock();log("tap "+side+(busy?" (busy)":""));
   if(busy)return; // wait until the current translation has been spoken
   if(active===side&&(rec||$(side).classList.contains("speak"))&&!stopped){stopped=true;stopRec();try{speechSynthesis.cancel()}catch(e){}state(null);active=null;return}
   try{speechSynthesis.cancel()}catch(e){}
+  if(apiKey&&window.MediaRecorder){
+    if(mr&&active===side){try{mr.stop()}catch(e){}return}
+    if(mr){mr._cancel=true;try{mr.stop()}catch(e){}}
+    record(side);return;
+  }
   listen(side);
 }
 state(null);
